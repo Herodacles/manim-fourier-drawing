@@ -16,6 +16,8 @@
 
 > A compact, reusable Manim project for turning outlines into rotating-vector drawings. Small enough to understand in one sitting, polished enough to build on.
 
+[Bash-Start und minimales HTML-Beispiel](BASH-UND-HTML.md)
+
 ## Animierte Noto Sans für den Browser
 
 Dieses Repository enthält die fertige animierte Schrift mit **2.807 Zeichen** in
