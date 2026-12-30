@@ -36,7 +36,7 @@ def close_polyline(points: np.ndarray) -> np.ndarray:
     return np.vstack([array, array[0]])
 
 
-def resample_polyline(points: np.ndarray, sample_count: int) -> np.ndarray:
+def resample_polyline(points: np.ndarray, sample_count: int, *, center: bool = True) -> np.ndarray:
     """Sample a polyline at evenly spaced arc-length positions."""
 
     polyline = close_polyline(points)
@@ -51,7 +51,7 @@ def resample_polyline(points: np.ndarray, sample_count: int) -> np.ndarray:
     xs = np.interp(sample_positions, cumulative, polyline[:, 0])
     ys = np.interp(sample_positions, cumulative, polyline[:, 1])
     samples = xs + 1j * ys
-    return samples - samples.mean()
+    return samples - samples.mean() if center else samples
 
 
 def compute_fourier_components(
@@ -73,9 +73,8 @@ def compute_fourier_components(
     if not include_zero_frequency:
         frequencies = frequencies[frequencies != 0]
 
-    time = np.linspace(0.0, 1.0, signal.size, endpoint=False)
-    exponent = np.exp(-TAU * 1j * np.outer(frequencies, time))
-    coefficients = exponent @ signal / signal.size
+    # Signed harmonics address the same periodic bins as the direct DFT.
+    coefficients = np.fft.fft(signal)[frequencies % signal.size] / signal.size
     components = [
         FourierComponent(frequency=int(frequency), coefficient=coefficient)
         for frequency, coefficient in zip(frequencies, coefficients, strict=True)

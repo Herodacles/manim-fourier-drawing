@@ -8,12 +8,14 @@ from manim import (
     AnimationGroup,
     Arrow,
     Circle,
+    Dot,
     FadeIn,
     ORIGIN,
     RIGHT,
     Scene,
     TracedPath,
     VGroup,
+    YELLOW,
 )
 
 from .config import FourierDrawingConfig
@@ -47,17 +49,16 @@ def make_track_updater(arrow: Arrow) -> Callable[[Circle], None]:
 
 def make_chain_updater(
     index: int,
-    components: list[FourierComponent],
     arrows: VGroup,
-    config: FourierDrawingConfig,
     state: dict[str, bool],
 ) -> Callable[[Arrow, float], None]:
+    length = arrows[index].get_length()
+
     def updater(mobject: Arrow, dt: float) -> None:
         if not state["draw"]:
             return
 
         del dt
-        length = config.vector_scale * components[index].amplitude
         direction = vector_tip(length, mobject.get_angle())
         start = ORIGIN if index == 0 else arrows[index - 1].get_end()
         mobject.put_start_and_end_on(start, start + direction)
@@ -80,6 +81,8 @@ class FourierDrawingScene(Scene):
     """Reusable Manim scene that animates a shape with rotating vectors."""
 
     drawing_config = FourierDrawingConfig()
+    intro_only = False
+    show_pointer = False
 
     def get_config(self) -> FourierDrawingConfig:
         config = self.drawing_config
@@ -131,6 +134,14 @@ class FourierDrawingScene(Scene):
     def construct(self) -> None:
         config = self.get_config()
         components = self.build_components()
+        if not components:
+            duration = 1.0 + config.preview_duration + config.transition_duration + max(0.0, config.before_draw_pause)
+            if not self.intro_only:
+                duration += config.draw_duration
+            if self.show_pointer:
+                self.add(self.pointer(ORIGIN))
+            self.wait(duration)
+            return
         state = {"rotate": True, "draw": False}
         base_angular_velocity = TAU / config.draw_duration
 
@@ -145,7 +156,13 @@ class FourierDrawingScene(Scene):
             )
             track.add_updater(make_track_updater(arrow))
 
-        self.play(AnimationGroup(FadeIn(tracks), FadeIn(arrows)))
+        preview = [FadeIn(tracks), FadeIn(arrows)]
+        if self.show_pointer:
+            tip = arrows[-1]
+            marker = self.pointer(tip.get_end())
+            marker.add_updater(lambda dot: dot.move_to(tip.get_end()))
+            preview.append(FadeIn(marker))
+        self.play(AnimationGroup(*preview))
         self.wait(config.preview_duration)
 
         state["rotate"] = False
@@ -165,15 +182,16 @@ class FourierDrawingScene(Scene):
             arrow.add_updater(
                 make_chain_updater(
                     index=index,
-                    components=components,
                     arrows=arrows,
-                    config=config,
                     state=state,
                 )
             )
 
         if config.before_draw_pause > 0:
             self.wait(config.before_draw_pause)
+
+        if self.intro_only:
+            return
 
         state["rotate"] = True
         state["draw"] = True
@@ -186,6 +204,43 @@ class FourierDrawingScene(Scene):
         self.add(traced_path)
         self.wait(config.draw_duration)
 
+    def pointer(self, point):
+        radius = max(0.035, 2.0 * self.camera.frame_height / self.camera.pixel_height)
+        return Dot(point, radius=radius, color=YELLOW).set_z_index(1)
+
 
 class FourierTextScene(FourierDrawingScene):
     """Compatibility subclass for text-based scenes."""
+
+
+class FourierPreludeScene(FourierDrawingScene):
+    """The original Fourier introduction, sized for the glyph video frame."""
+
+    intro_only = True
+
+    def setup(self):
+        self.camera.frame_width = self.camera.frame_height * self.camera.pixel_width / self.camera.pixel_height
+
+    def build_components(self):
+        return [component for component in super().build_components() if component.amplitude > 1e-8]
+
+    def build_preview_vectors(self, components):
+        arrows, tracks = super().build_preview_vectors(components)
+        if components:
+            preview = VGroup(arrows, tracks)
+            scale = min(
+                1.8,
+                0.88 * self.camera.frame_width / preview.width,
+                0.88 * self.camera.frame_height / preview.height,
+            )
+            preview.scale(scale).center()
+            one_pixel = self.camera.frame_height / (self.camera.pixel_height * self.camera.cairo_line_width_multiple)
+            tracks.set_stroke(width=max(self.get_config().track_stroke_width, one_pixel))
+        return arrows, tracks
+
+
+class FourierPointerScene(FourierPreludeScene):
+    """The fitted Fourier animation including its drawing pass and visible tip."""
+
+    intro_only = False
+    show_pointer = True

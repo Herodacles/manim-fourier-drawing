@@ -1,0 +1,742 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Animierter Font · Beispiel</title>
+  <style>
+    body {
+      max-width: 46rem;
+      margin: 2rem auto;
+      padding: 0 1rem;
+      color: #17212d;
+      background: #f7f8fa;
+      font: 1rem/1.5 system-ui, sans-serif;
+    }
+    h1 { margin: 0 0 1.25rem; font-size: 1.75rem; }
+    label { display: block; margin-bottom: .35rem; font-weight: 600; }
+    .font-fields { display: flex; flex-wrap: wrap; gap: .5rem; }
+    input, select, textarea, button {
+      box-sizing: border-box;
+      min-height: 2.75rem;
+      padding: .5rem .75rem;
+      border: 1px solid #718197;
+      border-radius: .4rem;
+      font: inherit;
+    }
+    input, select, textarea { min-width: 0; color: inherit; background: white; }
+    .font-fields input { flex: 1 1 17rem; }
+    #sample-text { display: block; width: 100%; resize: vertical; }
+    button { color: white; background: #184a75; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: default; }
+    .preview-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+    .sequence-choice { margin-top: .75rem; }
+    .sequence-choice select { max-width: 100%; }
+    #phase-buttons button[aria-pressed="true"] { background: #12324b; box-shadow: inset 0 0 0 2px #a1d1ff; }
+    #phase-status { font-variant-numeric: tabular-nums; }
+    .preview.live-preview {
+      background: linear-gradient(var(--live-background), var(--live-background)),
+        repeating-conic-gradient(#101820 0% 25%, #1c2630 0% 50%) 0 0 / 16px 16px;
+    }
+    .live-track { mix-blend-mode: normal; }
+    .live-track canvas { position: absolute; pointer-events: none; }
+    .settings { margin: 1.25rem 0; }
+    .settings > summary { cursor: pointer; font-weight: 600; }
+    .settings fieldset { border: 1px solid #b2bece; border-radius: .4rem; margin: .75rem 0; min-width: 0; }
+    .settings legend { font-weight: 600; }
+    .live-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .6rem; }
+    .live-grid label { margin: 0; font-weight: 500; }
+    .live-grid input:not([type=checkbox]), .live-grid select { display: block; width: 100%; }
+    .live-grid input[type=color] { padding: .25rem; }
+    .live-grid input[type=checkbox] { min-height: auto; margin: 0 .3rem 0 0; }
+    .settings details { margin: .5rem 0; }
+    #blend-settings:not([open]) .live-grid { display: none; }
+    [hidden] { display: none !important; }
+    :focus-visible { outline: 2px solid #185d94; outline-offset: 3px; }
+    .font-layout { margin-top: .75rem; }
+    .status { margin: .35rem 0 1rem; color: #435366; }
+    code { overflow-wrap: anywhere; }
+    .preview {
+      overflow-x: auto;
+      margin-top: 1rem;
+      padding: 1.25rem 1rem;
+      border-radius: .4rem;
+      background: #000;
+    }
+    #glyph-line { position: relative; min-height: 32px; isolation: isolate; }
+    .glyph-track { position: absolute; mix-blend-mode: lighten; background-repeat: no-repeat; }
+    .glyph-track video { display: block; }
+    .glyph-track.has-poster video:not(.frame-ready) { opacity: 0; }
+  </style>
+</head>
+<body>
+  <main data-font-root=".">
+    <h1>Animierter Font</h1>
+    <details class="settings" id="installation">
+      <summary>Installation und Benutzung</summary>
+      <ol>
+        <li><strong>Paket entpacken.</strong> Entpacke <code>Noto-Sans-Webfont.zip</code> vollständig an
+          einen Ort deiner Wahl. Lass alle Dateien und Unterordner im Ordner <code>Noto-Sans-Webfont</code> zusammen.</li>
+        <li><strong>Vorschau öffnen.</strong> Öffne im entpackten Ordner die Datei
+          <code>Animierter-Font-Beispiel.html</code> per Doppelklick im Browser.</li>
+        <li><strong>Text eingeben.</strong> Ersetze den Beispieltext durch deinen eigenen Text und
+          wähle unter <strong>Schriftlayout</strong> proportionale Zeichen oder feste 32-Pixel-Blöcke.</li>
+        <li><strong>Animation abspielen.</strong> Wähle eine <strong>Animationsfolge</strong> und klicke auf
+          <strong>Ganze Animation</strong>. Mit <strong>Nur h2</strong> siehst du die Anzeigephase.
+          Falls die Videovorschau pausiert, klicke auf <strong>Animation starten</strong>.</li>
+        <li><strong>Darstellung ändern.</strong> Unter <strong>Live-Stil</strong> kannst du Farben, Effekte und
+          die Dauer der Phasen einstellen. Weitere Hinweise stehen unter <a href="#bedienung">Bedienung der Live-Vorschau</a>.</li>
+      </ol>
+      <p>Wenn du einen Weblink zur Vorschau bekommen hast, öffne ihn direkt im Browser und beginne beim Texteingabefeld.</p>
+    </details>
+    <form id="font-form">
+      <label for="font-path">Pfad zu font-metrics.json</label>
+      <div class="font-fields">
+        <input id="font-path" value="Font/font-metrics.json" required spellcheck="false"
+          autocomplete="off">
+        <button type="submit">Font laden</button>
+      </div>
+    </form>
+    <div class="font-layout">
+      <label for="font-layout">Schriftlayout</label>
+      <select id="font-layout">
+        <option value="Font">Proportional</option>
+        <option value="32x32">32 × 32 Pixel</option>
+      </select>
+    </div>
+    <p id="font-status" class="status" role="status"></p>
+
+    <label for="sample-text">Beispieltext</label>
+    <textarea id="sample-text" rows="2" autocomplete="off">spacehaze</textarea>
+    <div class="preview">
+      <div id="glyph-line" role="img" aria-label="Leere Vorschau"></div>
+    </div>
+    <div class="preview-actions">
+      <button id="play-animation" type="button" aria-controls="glyph-line" disabled>Animation starten</button>
+      <button id="live-toggle" type="button" aria-controls="live-settings" aria-pressed="false" disabled>Live-Stil</button>
+      <button id="fade-in" type="button" hidden>Einblenden</button>
+      <button id="fade-out" type="button" hidden>Ausblenden</button>
+    </div>
+    <div class="sequence-choice">
+      <label for="animation-sequence">Animationsfolge für den Beispieltext</label>
+      <select id="animation-sequence" name="sequence" form="live-form" disabled>
+        <option value="h0-h2-h3">h0 → h2 → h3</option>
+        <option value="h1-h2-h3">h1 → h2 → h3</option>
+        <option value="h0-h2">h0 → h2</option>
+        <option value="h1-h2">h1 → h2</option>
+        <option value="h0-h3">h0 → h3</option>
+        <option value="h1-h3">h1 → h3</option>
+        <option value="h2">Nur h2</option>
+      </select>
+    </div>
+    <div class="preview-actions" id="phase-buttons" role="group" aria-label="Animationsphasen für den gesamten Beispieltext">
+      <button type="button" data-phase="all" aria-pressed="false" aria-controls="glyph-line" disabled>Ganze Animation</button>
+      <button type="button" data-phase="h0" aria-pressed="false" aria-controls="glyph-line" disabled>h0 Fourier</button>
+      <button type="button" data-phase="h1" aria-pressed="false" aria-controls="glyph-line" disabled>h1 Aufbau</button>
+      <button type="button" data-phase="h2" aria-pressed="false" aria-controls="glyph-line" disabled>h2 Anzeige</button>
+      <button type="button" data-phase="h3" aria-pressed="false" aria-controls="glyph-line" disabled>h3 Abklingen</button>
+    </div>
+    <p id="phase-status" class="status" hidden></p>
+    <p id="text-status" class="status" role="status"></p>
+
+    <details id="live-settings" class="settings" hidden>
+      <summary>Live-Einstellungen</summary>
+      <form id="live-form">
+        <fieldset id="phase-duration-fields"><legend>Phasendauer</legend>
+        <div class="live-grid">
+          <input name="phase" type="hidden" value="h2">
+          <label>h0 Fourierdauer (Sekunden)<input name="duration-h0" type="number" min="0.1" max="600" step="0.01" value="20.5"></label>
+          <label>h1 Aufbaudauer (Sekunden)<input name="duration-h1" type="number" min="0.1" max="600" step="0.01" value="12.03"></label>
+          <label>h2 Anzeigedauer (Sekunden)<input name="duration-h2" type="number" min="0.1" max="600" step="0.01" value="10.03"></label>
+          <label>h3 Abklingdauer (Sekunden)<input name="duration-h3" type="number" min="0.1" max="600" step="0.01" value="12.03"></label>
+        </div>
+      </fieldset>
+        <div class="live-grid">
+          <label><input name="repeat" type="checkbox">Auswahl wiederholen</label>
+        </div>
+        <details id="blend-settings">
+          <summary>Ein- und Ausblenden</summary>
+          <div class="live-grid">
+            <label>Einblendzeit (Sekunden)<input name="fadeIn" type="number" min="0" max="30" step="0.1" value="0.6"></label>
+            <label>Ausblendzeit (Sekunden)<input name="fadeOut" type="number" min="0" max="30" step="0.1" value="1"></label>
+          </div>
+        </details>
+        <details open><summary>Füllung und Kontur</summary><fieldset><legend>Füllung und Kontur</legend>
+        <div class="live-grid">
+          <label><input name="showFill" type="checkbox" checked>Füllung anzeigen</label>
+          <label><input name="showOutline" type="checkbox" checked>Kontur anzeigen</label>
+          <label>Füllfarbe<input name="fillColor" type="color" value="#ff0000"></label>
+          <label>Konturfarbe<input name="outlineColor" type="color" value="#ff0000"></label>
+          <label>Fülleffekt<select name="fillEffect"><option value="fade" selected>Gleichmäßig</option><option value="pulse">Pulsieren</option><option value="steps">Stufen</option></select></label>
+          <label>Effektstärke (%)<input name="fillStrength" type="number" min="0" max="100" step="1" value="100"></label>
+          <label>Farbverlauf<select name="gradientMode"><option value="solid" selected>Einfarbig</option><option value="linear">Linear</option><option value="animated">Animiert</option></select></label>
+          <label>Verlaufsfarbe<input name="gradientColor" type="color" value="#36a9ff"></label>
+          <label>Verlaufsstärke (%)<input name="gradientStrength" type="number" min="0" max="100" step="1" value="100"></label>
+          <label>Richtung<select name="gradientDirection"><option value="0" selected>Rechts</option><option value="45">Rechts oben</option><option value="90">Oben</option><option value="135">Links oben</option><option value="180">Links</option><option value="225">Links unten</option><option value="270">Unten</option><option value="315">Rechts unten</option></select></label>
+          <label>Übergang<select name="gradientCurve"><option value="smooth" selected>Weich</option><option value="linear">Linear</option></select></label>
+        </div>
+      </fieldset></details>
+        <details><summary>Glanzperlen</summary><fieldset><legend>Glanzperlen</legend>
+        <div class="live-grid">
+          <label><input name="showPearls" type="checkbox" checked>Glanzperlen anzeigen</label>
+          <label>Anzahl<input name="pearlCount" type="number" min="0" max="32" step="1" value="1"></label>
+          <label>Größe<input name="pearlSize" type="number" min="0.5" max="16" step="0.5" value="3"></label>
+          <label>Helligkeit (%)<input name="pearlBrightness" type="number" min="0" max="100" step="1" value="100"></label>
+          <label>Umläufe in h2<input name="pearlLaps" type="number" min="0" max="12" step="1" value="3"></label>
+          <label>Gemeinsame Perlenfarbe<input name="pearlColor" type="color" value="#ffffff"></label>
+          <label>Einzelfarben der Perlen<input name="pearlColors" type="text" spellcheck="false" placeholder="#ff8800, -, #22aaff"></label>
+        </div>
+      </fieldset></details>
+        <details><summary>Hintergrund</summary><fieldset><legend>Hintergrund</legend>
+        <div class="live-grid">
+          <label><input name="showBackground" type="checkbox">Hintergrundfarbe anzeigen</label>
+          <label>Hintergrundfarbe<input name="backgroundColor" type="color" value="#000000"></label>
+          <label>Deckkraft (%)<input name="backgroundOpacity" type="number" min="0" max="100" step="1" value="100"></label>
+        </div>
+      </fieldset></details>
+        <details><summary>Fourierkreise je Phase</summary><details><summary>h0 Fourier</summary><fieldset><legend>Fourierkreise</legend>
+        <div class="live-grid">
+          <label><input name="h0-visible" type="checkbox" checked>Kreise anzeigen</label>
+          <label>Anzahl<input name="h0-count" type="number" min="0" max="64" step="1" value="24"></label>
+          <label>Gemeinsame Kreisfarbe<input name="h0-color" type="color" value="#7bcbff"></label>
+          <label>Deckkraft (%)<input name="h0-opacity" type="number" min="0" max="100" step="1" value="45"></label>
+          <label>Einzelfarben der Kreise<input name="h0-colors" type="text" spellcheck="false" placeholder="#ff8800, -, #22aaff"></label>
+          <label><input name="showPointer" type="checkbox" checked>Zeiger anzeigen</label>
+          <label><input name="showTrace" type="checkbox" checked>Spur anzeigen</label>
+        </div>
+      </fieldset></details><details><summary>h1 Aufbau</summary><fieldset><legend>Fourierkreise</legend>
+        <div class="live-grid">
+          <label><input name="h1-visible" type="checkbox">Kreise anzeigen</label>
+          <label>Anzahl<input name="h1-count" type="number" min="0" max="64" step="1" value="24"></label>
+          <label>Gemeinsame Kreisfarbe<input name="h1-color" type="color" value="#7bcbff"></label>
+          <label>Deckkraft (%)<input name="h1-opacity" type="number" min="0" max="100" step="1" value="45"></label>
+          <label>Einzelfarben der Kreise<input name="h1-colors" type="text" spellcheck="false" placeholder="#ff8800, -, #22aaff"></label>
+        </div>
+      </fieldset></details><details><summary>h2 Anzeige</summary><fieldset><legend>Fourierkreise</legend>
+        <div class="live-grid">
+          <label><input name="h2-visible" type="checkbox">Kreise anzeigen</label>
+          <label>Anzahl<input name="h2-count" type="number" min="0" max="64" step="1" value="24"></label>
+          <label>Gemeinsame Kreisfarbe<input name="h2-color" type="color" value="#7bcbff"></label>
+          <label>Deckkraft (%)<input name="h2-opacity" type="number" min="0" max="100" step="1" value="45"></label>
+          <label>Einzelfarben der Kreise<input name="h2-colors" type="text" spellcheck="false" placeholder="#ff8800, -, #22aaff"></label>
+        </div>
+      </fieldset></details><details><summary>h3 Abklingen</summary><fieldset><legend>Fourierkreise</legend>
+        <div class="live-grid">
+          <label><input name="h3-visible" type="checkbox">Kreise anzeigen</label>
+          <label>Anzahl<input name="h3-count" type="number" min="0" max="64" step="1" value="24"></label>
+          <label>Gemeinsame Kreisfarbe<input name="h3-color" type="color" value="#7bcbff"></label>
+          <label>Deckkraft (%)<input name="h3-opacity" type="number" min="0" max="100" step="1" value="45"></label>
+          <label>Einzelfarben der Kreise<input name="h3-colors" type="text" spellcheck="false" placeholder="#ff8800, -, #22aaff"></label>
+        </div>
+      </fieldset></details></details>
+      </form>
+      <p>Einzelfarben werden in Reihenfolge eingetragen, zum Beispiel <code>#ff8800, -, #22aaff</code>.
+        Ein Bindestrich verwendet die gemeinsame Farbe.</p>
+    </details>
+    <details class="settings" id="bedienung">
+      <summary>Bedienung der Live-Vorschau</summary>
+      <ul>
+        <li><strong>Live-Stil</strong> aktiviert die bearbeitbaren Ebenen. Die Farbfelder und Schalter wirken sofort.</li>
+        <li><strong>Einblenden</strong> spielt den gewählten Aufbau h0 oder h1. Enthält die Folge h2,
+          geht die Vorschau danach in die h2-Schleife. Mit <strong>Nur h2</strong> blendest du direkt in
+          die Anzeige ein. In Folgen ohne h2 bleibt der fertige Aufbau sichtbar.
+          Das Feld <strong>Einblendzeit (Sekunden)</strong> steuert, wie schnell die Deckkraft am Anfang zunimmt.</li>
+        <li><strong>Ausblenden</strong> spielt h3 in der eingestellten Dauer ab. Am Ende bleibt die Schrift ausgeblendet.</li>
+        <li>Die Knöpfe unter der Vorschau spielen den gesamten Beispieltext gleichzeitig ab.
+          <strong>Ganze Animation</strong> spielt die gewählte Folge. h0 Fourier und h1 Aufbau sind
+          zwei wählbare Aufbauarten. <strong>Nur h2</strong> zeigt den Text für die eingestellte Anzeigedauer.
+          Mit einem Phasenknopf wie <strong>h3 Abklingen</strong> siehst du nur
+          diesen Abschnitt.</li>
+        <li>Unter <strong>Phasendauer</strong> stellst du die Dauer jedes Abschnitts in Sekunden ein.
+          <strong>h2 Anzeigedauer</strong> bestimmt die Anzeigedauer in Folgen mit h2.
+          Mit <strong>Auswahl wiederholen</strong> läuft der ausgewählte Abschnitt oder die ganze Folge in einer Schleife.</li>
+        <li>Unter <strong>Ein- und Ausblenden</strong> stehen die beiden Zeiten für die Deckkraftblenden.
+          Die Einblendzeit wirkt am Anfang der gewählten Aufbauphase. Bei Folgen mit h3 wirkt die Ausblendzeit am Ende.
+          Der eigene Knopf <strong>Ausblenden</strong> spielt h3 in der eingestellten Blenddauer ab.</li>
+        <li>Im Live-Menü kannst du Füllung, Kontur und Glanzperlen einzeln schalten. Unter
+          <strong>Fourierkreise je Phase</strong> hat jeder Abschnitt eigene Werte für Anzahl, Farbe und Deckkraft.
+          Der Hintergrund ist standardmäßig transparent. Das Schachbrett zeigt die Transparenz an.</li>
+        <li>Die Einstellungen werden im Browser gespeichert, sofern dieser lokalen Speicher für die Seite erlaubt.
+          Mit <strong>MP4 anzeigen</strong> kommst du zurück zur Videovorschau.</li>
+      </ul>
+    </details>
+    <noscript>Für die animierte Vorschau muss JavaScript aktiviert sein.</noscript>
+  </main>
+
+  <script src="fourier-live.js?v=h2-only"></script>
+  <script>
+    const form = document.getElementById("font-form");
+    const pathInput = document.getElementById("font-path");
+    const layoutSelect = document.getElementById("font-layout");
+    const fontRoot = document.querySelector("main").dataset.fontRoot;
+    const isLocalFile = location.protocol === "file:";
+    const sampleInput = document.getElementById("sample-text");
+    const fontStatus = document.getElementById("font-status");
+    const textStatus = document.getElementById("text-status");
+    const line = document.getElementById("glyph-line");
+    const playButton = document.getElementById("play-animation");
+
+    let font;
+    let manifestURL;
+    let loadVersion = 0;
+    let loopFrame;
+    let positionedGlyphs = [];
+    let layoutWidth = 0;
+
+    const liveEngine = window.FourierWebLive;
+    const liveRoot = new URL(fontRoot + "/", document.baseURI);
+    const liveToggle = document.getElementById("live-toggle");
+    const liveForm = document.getElementById("live-form");
+    const liveSettings = document.getElementById("live-settings");
+    const fadeInButton = document.getElementById("fade-in");
+    const fadeOutButton = document.getElementById("fade-out");
+    const phaseButtons = [...document.querySelectorAll("#phase-buttons button")];
+    const sequenceSelect = document.getElementById("animation-sequence");
+    const phaseStatus = document.getElementById("phase-status");
+    const secondsFormat = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 });
+    const previewBox = line.parentElement;
+    const livePhases = ["h0", "h1", "h2", "h3"];
+    const preferenceKey = "fourier-webfont-live-v1";
+    let liveEnabled = false;
+    let liveStyle;
+    let playback;
+    let liveAssetsPending = false;
+    let renderRevision = 0;
+
+    function enablePhaseButtons(enabled) {
+      sequenceSelect.disabled = !enabled;
+      for (const button of phaseButtons) button.disabled = !enabled;
+    }
+
+    function startPlayback(mode) {
+      const now = performance.now();
+      playback = { mode, start: liveAssetsPending ? null : now };
+      if (liveEnabled) showPhase(liveEngine.frameAt(liveStyle, playback, now));
+      for (const button of phaseButtons) {
+        button.setAttribute("aria-pressed", String(liveEnabled && mode === "normal" && liveStyle.phase === button.dataset.phase));
+      }
+    }
+
+    function showPhase(frame) {
+      phaseStatus.hidden = !liveEnabled;
+      if (!liveEnabled) return;
+      const label = phaseButtons.find(button => button.dataset.phase === frame?.key)?.textContent;
+      const message = frame
+        ? `${label}  ·  ${secondsFormat.format(frame.position)} / ${secondsFormat.format(frame.duration)} s`
+        : liveAssetsPending ? "Live-Geometrie wird geladen …" : "Beispieltext eingeben.";
+      if (phaseStatus.textContent !== message) phaseStatus.textContent = message;
+      phaseStatus.dataset.phase = frame?.key ?? "";
+    }
+
+    function readLiveControls() {
+      const current = {};
+      for (const input of liveForm.elements) {
+        if (input.type === "checkbox") current[input.name] = input.checked;
+        else if (input.type === "number") {
+          const value = Number.isFinite(input.valueAsNumber) ? input.valueAsNumber : Number(input.defaultValue);
+          current[input.name] = Math.max(Number(input.min), Math.min(Number(input.max), value));
+        } else current[input.name] = input.value;
+      }
+      return current;
+    }
+
+    function palette(value) {
+      return value.split(",").slice(0, 64).map(color => {
+        const cleaned = color.trim();
+        return /^#[\da-f]{6}$/i.test(cleaned) ? cleaned : "";
+      });
+    }
+
+    function updateLiveStyle() {
+      const settings = readLiveControls();
+      liveStyle = {
+        ...settings, pearlColors: palette(settings.pearlColors),
+        duration: Object.fromEntries(livePhases.map(key => [key, settings["duration-" + key]])),
+        fourier: Object.fromEntries(livePhases.map(key => [key, {
+          visible: settings[key + "-visible"], count: Math.floor(settings[key + "-count"]),
+          color: settings[key + "-color"], opacity: settings[key + "-opacity"],
+          colors: palette(settings[key + "-colors"]),
+        }])),
+      };
+      liveStyle.pearlCount = Math.floor(liveStyle.pearlCount);
+      const alpha = settings.showBackground ? Math.round(settings.backgroundOpacity * 255 / 100).toString(16).padStart(2, "0") : "00";
+      previewBox.style.setProperty("--live-background", settings.backgroundColor + alpha);
+      return settings;
+    }
+
+    function saveLiveControls() {
+      const settings = updateLiveStyle();
+      try { localStorage.setItem(preferenceKey, JSON.stringify(settings)); } catch {}
+    }
+
+    function setLiveEnabled(enabled, refresh = true) {
+      liveEnabled = enabled;
+      liveToggle.textContent = enabled ? "MP4 anzeigen" : "Live-Stil";
+      liveToggle.setAttribute("aria-pressed", String(enabled));
+      liveSettings.hidden = fadeInButton.hidden = fadeOutButton.hidden = !enabled;
+      liveSettings.open = enabled;
+      showPhase(null);
+      previewBox.classList.toggle("live-preview", enabled);
+      startPlayback("normal");
+      if (refresh) renderText();
+    }
+
+    function bindLiveControls() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(preferenceKey) || "{}");
+        for (const input of liveForm.elements) {
+          const value = saved[input.name];
+          if (input.type === "checkbox" && typeof value === "boolean") input.checked = value;
+          else if (input.type === "number" && Number.isFinite(value)) input.value = value;
+          else if (input.name.startsWith("duration-")) {
+            const previousTempo = saved["speed-" + input.name.slice("duration-".length)];
+            if (Number.isFinite(previousTempo) && previousTempo > 0) {
+              input.value = (Number(input.defaultValue) / previousTempo).toFixed(2);
+            }
+          }
+          else if (input.name === "phase" && [...livePhases, "all"].includes(value)) input.value = value;
+          else if ((input.type === "color" || input.type === "text") && typeof value === "string") input.value = value;
+          else if (input.tagName === "SELECT" && [...input.options].some(option => option.value === value)) input.value = value;
+        }
+      } catch {
+        // File URLs and private browser sessions can disable local storage.
+      }
+      updateLiveStyle();
+      liveForm.addEventListener("submit", event => event.preventDefault());
+      liveForm.addEventListener("input", event => {
+        saveLiveControls();
+        if (event.target.name === "repeat" && liveEnabled && playback.mode === "normal") startPlayback("normal");
+      });
+      sequenceSelect.addEventListener("change", () => {
+        saveLiveControls();
+        if (liveEnabled && (playback.mode === "in" || (playback.mode === "normal" && liveStyle.phase === "all"))) {
+          startPlayback(playback.mode);
+        }
+      });
+      for (const button of phaseButtons) {
+        button.addEventListener("click", () => {
+          liveForm.elements.namedItem("phase").value = button.dataset.phase;
+          saveLiveControls();
+          if (!liveEnabled) setLiveEnabled(true);
+          else startPlayback("normal");
+        });
+      }
+      liveToggle.addEventListener("click", () => setLiveEnabled(!liveEnabled));
+      fadeInButton.addEventListener("click", () => startPlayback("in"));
+      fadeOutButton.addEventListener("click", () => startPlayback("out"));
+    }
+
+
+    function clearLine() {
+      renderRevision++;
+      liveAssetsPending = false;
+      cancelAnimationFrame(loopFrame);
+      for (const video of line.querySelectorAll("video")) {
+        video.pause();
+      }
+      line.replaceChildren();
+      playButton.disabled = true;
+      positionedGlyphs = [];
+      line.style.removeProperty("height");
+      line.setAttribute("aria-label", "Leere Vorschau");
+      textStatus.textContent = "";
+    }
+
+    function playClip(video) {
+      video.play().catch(() => {
+        if (video.isConnected) {
+          textStatus.textContent = "Tippe auf „Animation starten“, falls die Wiedergabe pausiert.";
+        }
+      });
+    }
+
+    function createVideo(glyph, phase, scale) {
+      const video = document.createElement("video");
+      video.width = glyph.width_px * scale;
+      video.height = glyph.height_px * scale;
+      video.defaultMuted = true;
+      video.muted = true;
+      video.playsInline = true;
+      video.preload = "auto";
+      video.setAttribute("aria-hidden", "true");
+      video.src = new URL(phase.src, manifestURL).href;
+
+      function playPhase() {
+        if (!video.isConnected) return;
+        video.currentTime = phase.start;
+        playClip(video);
+      }
+      video.addEventListener("loadedmetadata", playPhase, { once: true });
+      video.addEventListener("ended", playPhase);
+      video.addEventListener("error", () => {
+        if (video.isConnected) {
+          textStatus.textContent = video.parentElement.classList.contains("has-poster")
+            ? "Für ein Zeichen wird das Vorschaubild angezeigt."
+            : "Ein Glyphenvideo konnte nicht geladen werden.";
+        }
+      });
+      return video;
+    }
+
+    function previewScale() {
+      return font.layout === "proportional" ? 2 : 1;
+    }
+
+    function createTrack(glyph, phase, scale) {
+      const tile = document.createElement("span");
+      tile.className = "glyph-track";
+      tile.style.width = `${glyph.width_px * scale}px`;
+      tile.style.height = `${glyph.height_px * scale}px`;
+      const atlas = font.preview_atlas;
+      const hasPoster = Boolean(atlas && Number.isInteger(glyph.preview_index));
+      if (hasPoster) {
+        const cellWidth = atlas.tile_width_px * scale;
+        const cellHeight = atlas.tile_height_px * scale;
+        const column = glyph.preview_index % atlas.columns;
+        const row = Math.floor(glyph.preview_index / atlas.columns);
+        tile.classList.add("has-poster");
+        tile.style.backgroundImage = `url("${new URL(atlas.src, manifestURL).href}")`;
+        tile.style.backgroundSize = `${atlas.columns * cellWidth}px ${atlas.rows * cellHeight}px`;
+        tile.style.backgroundPosition = `${-column * cellWidth}px ${-row * cellHeight}px`;
+      }
+      const video = createVideo(glyph, phase, scale);
+      tile.append(video);
+      return { glyph, phase, tile, video, hasPoster };
+    }
+
+    function layOutPreview() {
+      if (!font) return;
+      layoutWidth = line.clientWidth;
+      const scale = previewScale();
+      const rowGap = 4;
+      const rowHeight = font.height_px * scale + rowGap;
+      let rowNumber = 0;
+      let rowVideos = [];
+      let penX = 0;
+      let leftEdge = 0;
+      let rightEdge = 0;
+
+      function finishRow() {
+        for (const { glyph, tile, left } of rowVideos) {
+          tile.style.left = `${(left - leftEdge) * scale}px`;
+          tile.style.top = `${rowNumber * rowHeight + (font.baseline_px - glyph.baseline_px) * scale}px`;
+        }
+        rowNumber += 1;
+        rowVideos = [];
+        penX = leftEdge = rightEdge = 0;
+      }
+
+      for (const entry of positionedGlyphs) {
+        if (entry === null) {
+          finishRow();
+          continue;
+        }
+        const { glyph, tile } = entry;
+        let left = penX + glyph.offset_x_px;
+        const nextLeftEdge = tile ? Math.min(leftEdge, left) : leftEdge;
+        const inkRight = tile ? left + glyph.width_px : penX;
+        const nextRightEdge = Math.max(rightEdge, inkRight, penX + glyph.advance_px);
+        if ((rowVideos.length || penX > 0) && (nextRightEdge - nextLeftEdge) * scale > layoutWidth) {
+          finishRow();
+          left = glyph.offset_x_px;
+        }
+        if (tile) {
+          rowVideos.push({ glyph, tile, left });
+          leftEdge = Math.min(leftEdge, left);
+          rightEdge = Math.max(rightEdge, left + glyph.width_px);
+        }
+        penX += glyph.advance_px;
+      }
+      finishRow();
+      line.style.height = `${rowNumber * rowHeight - rowGap}px`;
+    }
+
+    function renderText() {
+      clearLine();
+      if (!font) return;
+
+      const revision = renderRevision;
+      const sample = sampleInput.value;
+      const tracks = [];
+      const liveLoads = [];
+      const missing = new Set();
+      line.setAttribute("aria-label", sample || "Leere Vorschau");
+
+      for (const character of sample.normalize("NFC")) {
+        if (character === "\n") {
+          positionedGlyphs.push(null);
+          continue;
+        }
+        const glyph = font.glyphs[character];
+        if (!glyph) {
+          missing.add(character);
+          continue;
+        }
+        const phase = glyph.phases.h2;
+        if (phase) {
+          const track = createTrack(glyph, phase, previewScale());
+          positionedGlyphs.push(track);
+          tracks.push(track);
+          line.append(track.tile);
+          if (liveEnabled) {
+            const valid = () => liveEnabled && revision === renderRevision;
+            liveLoads.push(liveEngine.attach(track, character, liveRoot, font.layout, valid).catch(error => {
+              if (valid() && track.tile.isConnected) textStatus.textContent = error.message;
+            }));
+          }
+        } else {
+          positionedGlyphs.push({ glyph });
+        }
+      }
+      layOutPreview();
+      if (missing.size) {
+        textStatus.textContent = `Im Font fehlen ${[...missing].join(" · ")}`;
+      }
+
+      if (liveLoads.length) {
+        liveAssetsPending = true;
+        playback.start = null;
+        showPhase(null);
+        Promise.all(liveLoads).then(() => {
+          if (revision !== renderRevision || !liveEnabled) return;
+          liveAssetsPending = false;
+          playback.start = performance.now();
+        });
+      } else {
+        showPhase(null);
+      }
+
+      // Each MP4 can contain all four phases. Seek back before the next phase plays.
+      function loopDisplayPhase(now) {
+        const frame = liveEnabled ? liveEngine.frameAt(liveStyle, playback, now) : null;
+        if (liveEnabled) showPhase(frame);
+        for (const track of tracks) {
+          if (track.live && liveEnabled) {
+            liveEngine.draw(track, liveStyle, frame);
+            continue;
+          }
+          const { video, phase, hasPoster } = track;
+          const inSection = video.currentTime >= phase.start && video.currentTime < phase.start + phase.duration;
+          if (hasPoster) {
+            video.classList.toggle("frame-ready", inSection && !video.seeking && video.readyState >= 2 && !video.error);
+          }
+          if (video.currentTime >= phase.start + phase.duration && !video.seeking) {
+            video.currentTime = phase.start;
+          }
+        }
+        loopFrame = requestAnimationFrame(loopDisplayPhase);
+      }
+      if (tracks.length) {
+        playButton.disabled = false;
+        loopFrame = requestAnimationFrame(loopDisplayPhase);
+      }
+    }
+
+    function manifestPath(layout) {
+      return `${fontRoot}/${layout}/font-metrics.json`;
+    }
+
+    function resolveFontPath(path) {
+      const match = /^(?:\.\/)?(Font|32x32)\/font-metrics\.json$/.exec(path);
+      return match ? manifestPath(match[1]) : path;
+    }
+
+    async function loadLocalMetrics(layout, url) {
+      if (!window.fourierPreviewMetrics?.[layout]) {
+        await new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = new URL("font-preview.js", url);
+          script.onload = () => {
+            script.remove();
+            resolve();
+          };
+          script.onerror = () => {
+            script.remove();
+            reject(new Error("Der Layoutordner mit den Font-Daten fehlt neben dem Beispiel."));
+          };
+          document.head.append(script);
+        });
+      }
+      return window.fourierPreviewMetrics?.[layout];
+    }
+
+    async function loadFont() {
+      const version = ++loadVersion;
+      font = undefined;
+      liveToggle.disabled = true;
+      enablePhaseButtons(false);
+      clearLine();
+      fontStatus.textContent = "Font wird geladen …";
+      try {
+        let metrics;
+        let url;
+        if (isLocalFile) {
+          const layout = layoutSelect.value === "32x32" ? "32x32" : "Font";
+          url = new URL(manifestPath(layout), document.baseURI);
+          metrics = await loadLocalMetrics(layout, url);
+        } else {
+          const path = resolveFontPath(pathInput.value.trim());
+          const response = await fetch(new URL(path, document.baseURI));
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          url = new URL(response.url);
+          metrics = await response.json();
+        }
+        if (metrics?.format !== "fourier-animated-font" || metrics.version !== 1 ||
+            !["proportional", "blocks"].includes(metrics.layout) ||
+            !Number.isFinite(metrics.height_px) || !Number.isFinite(metrics.baseline_px) ||
+            !metrics.glyphs || typeof metrics.glyphs !== "object") {
+          throw new Error("Unbekanntes Format der Font-Metriken");
+        }
+        if (version !== loadVersion) return;
+        manifestURL = url;
+        font = metrics;
+        const loadedLayout = font.layout === "proportional" ? "Font" : "32x32";
+        const expected = new URL(manifestPath(loadedLayout), document.baseURI);
+        liveToggle.disabled = !liveEngine || url.origin !== expected.origin || url.pathname !== expected.pathname;
+        enablePhaseButtons(!liveToggle.disabled);
+        if (liveToggle.disabled && liveEnabled) setLiveEnabled(false, false);
+        layoutSelect.value = font.layout === "proportional" ? "Font" : "32x32";
+        const layout = font.layout === "proportional" ? "Proportional" : "32×32-Blöcke";
+        renderText();
+        const count = Object.values(font.glyphs).filter(glyph => glyph.phases.h2).length;
+        fontStatus.textContent = `${font.source_family} · ${layout} · ${count.toLocaleString("de-DE")} animierte Zeichen`;
+      } catch (error) {
+        if (version !== loadVersion) return;
+        font = undefined;
+        clearLine();
+        fontStatus.textContent = `Font konnte nicht geladen werden (${error.message}).`;
+      }
+    }
+
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      loadFont();
+    });
+    sampleInput.addEventListener("input", renderText);
+    playButton.addEventListener("click", () => {
+      if (liveEnabled) {
+        startPlayback("normal");
+        return;
+      }
+      if (textStatus.textContent.startsWith("Tippe auf")) textStatus.textContent = "";
+      for (const video of line.querySelectorAll("video")) playClip(video);
+    });
+
+    bindLiveControls();
+    const params = new URLSearchParams(location.search);
+    if (params.has("text")) sampleInput.value = params.get("text");
+    const initialPath = params.get("font");
+    if (initialPath?.endsWith("32x32/font-metrics.json")) layoutSelect.value = "32x32";
+    form.hidden = isLocalFile;
+    pathInput.value = initialPath ?? manifestPath(layoutSelect.value);
+    layoutSelect.addEventListener("change", () => {
+      pathInput.value = manifestPath(layoutSelect.value);
+      loadFont();
+    });
+    new ResizeObserver(() => {
+      if (line.clientWidth !== layoutWidth) layOutPreview();
+    }).observe(line);
+    loadFont();
+  </script>
+</body>
+</html>

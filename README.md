@@ -16,6 +16,19 @@
 
 > A compact, reusable Manim project for turning outlines into rotating-vector drawings. Small enough to understand in one sitting, polished enough to build on.
 
+## Animierte Noto Sans für den Browser
+
+Dieses Repository enthält die fertige animierte Schrift mit **2.807 Zeichen** in
+einem proportionalen Layout und als feste **32 × 32**-Blöcke. Nach dem Klonen
+kannst du die [HTML-Vorschau](fonts/Endfonts/Noto-Sans-Webfont/Animierter-Font-Beispiel.html)
+per Doppelklick im Browser öffnen. Die Vorschau enthält eine Anleitung für Empfänger,
+wählbare h0–h3-Folgen, Phasendauern und bearbeitbare Live-Ebenen.
+
+Das [Webfont-ZIP mit Endnutzeranleitung](https://github.com/Herodacles/manim-fourier-drawing/releases/tag/webfont-v0.1.0)
+enthält den vollständigen Browser-Export zum Entpacken.
+
+Ausgangsprojekt: [jialefu/manim-fourier-drawing](https://github.com/jialefu/manim-fourier-drawing).
+
 ## Why This Project
 
 Most Fourier drawing demos are fun to watch but awkward to reuse: the math, path extraction, animation logic, and one-off parameters usually live in a single script.
@@ -37,14 +50,6 @@ If you enjoy math visualizations, generative animation, or elegant little graphi
 - Tune order, sampling density, timing, and layout through a single config object.
 - Swap text outlines for SVG outlines when you want to animate logos or custom shapes.
 
-## Demo
-
-| Stage | Preview |
-| --- | --- |
-| Preview the epicycles before chaining them together | ![Epicycle preview](figs/an1.gif) |
-| Rearrange vectors into a connected chain | ![Chained vectors](figs/an2.gif) |
-| Trace the final outline from the last vector tip | ![Final drawing](figs/an3.gif) |
-
 ## Quick Start
 
 ### 1. Install system prerequisites
@@ -63,8 +68,8 @@ Official setup docs:
 ### 2. Create a virtual environment
 
 ```powershell
-git clone https://github.com/jialefu/fourier-drawing.git
-cd fourier-drawing
+git clone https://github.com/Herodacles/manim-fourier-drawing.git
+cd manim-fourier-drawing
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
@@ -78,6 +83,29 @@ python -m pip install -r requirements.txt
 ```
 
 ### 3. Render the default scene
+
+On Linux, `.venv/bin/python fourier_text.py` opens the desktop window. Choose an installed font, fill color, fill effect and strength, highlight color and strength, number of highlight beads, and even width and height in pixels. **Video mit vier Phasen rendern** saves one chaptered MP4 and opens it in the player. For `H`, the file under `fonts/Einzelzeichen/` is `h.phases.mp4`.
+
+- **h0 Fourier** shows the moving circles, pointer and drawing pass. It blends into the first frame of h1.
+- **h1 Aufbau** draws the contour and develops the fill.
+- **h2 Anzeige** plays the seamless display animation, with three highlight laps and two brightness pulses.
+- **h3 Abklingen** plays the frames of h1 in reverse order.
+
+**Farbverlauf** adds a second fill color. **Linear** sets its direction across the entire letter or text. **Farbwechsel** uses a soft or uniform transition from the fill color to the second color in h1, then two back-and-forth color cycles in h2. Both modes have a strength control. The fill effects and contour highlights can be adjusted independently.
+
+The last valid **Füllfarbe** entered in the render window becomes the default for the next launch.
+
+**Animierte Buchstaben anzeigen** opens chaptered MP4s and earlier video sets. Each chapter has an optional duration and a playback multiplier. A blank duration uses the chapter's original length, and zero skips the chapter. With tempo `2`, the chosen duration takes half as long. **Alle abspielen** plays all selected phases for each character in order.
+
+The compressed `.live.json.gz` file accompanies the MP4. **Live-Stil** draws the background, fill, outline and pearls from this geometry. The **Fourier** tab enables circles independently for h0 and h1–h3 and sets their count, color and opacity. The pointer and trace in h0 have their own switches. **MP4 anzeigen** returns to the saved video. Keep the geometry file with its MP4 when moving it.
+
+**Fourier** in the render window sets the order and the number of contour samples. It updates the next render and its live geometry. The same settings are available through `--fourier-order` and `--fourier-samples`.
+
+**Ganze Schriftart rendern** uses the font and settings selected in the main window. A batch starts in `fonts/Teilfonts/` and moves to `fonts/Fertige Fonts/` after all characters are complete. Each character has its own `U+...` folder under the font, size and appearance. Interrupted batches resume in the same folder and skip completed characters. Individual renders are placed in `fonts/Einzelzeichen/` or `fonts/Einzeltext/`.
+
+**Schriftbeispiele** shows the animated display loops for a selected font. Scroll through the character set or enter a sample text. Earlier batches with Unicode character folders also appear in the selection. **Fonts beschneiden** scans the glyph videos once. Select any combination of 516, 256, 128, 64 and 32 pixels, enter a custom size, or crop to variable glyph widths. Each fixed size gets its own folder, for example `fonts/Endfonts/<series>/516x516/`. The dialog remembers the last size selection. The progress bar shows the current size and clip, how many clips have been exported, and the estimated time remaining. The Fourier demonstration in h0 is fitted as a whole. **Fonts-Ordner öffnen** opens the output root in the file manager.
+
+For a non-interactive render, use `.venv/bin/python fourier_text.py --render --text E --font "DejaVu Sans" --width 320 --height 240 --beads 4 --no-preview`.
 
 ```powershell
 manim -pql fourier_text.py DrawFourierSmooth

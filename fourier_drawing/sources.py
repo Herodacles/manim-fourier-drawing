@@ -8,14 +8,21 @@ from manim import SVGMobject, Text, VMobject, WHITE
 from .config import ShapeSource, SvgSource, TextSource
 
 
-def build_source_mobject(source: ShapeSource, *, height: float) -> VMobject:
+def build_source_mobject(source: ShapeSource, *, height: float, separate_characters: bool = False) -> VMobject:
     """Create a Manim mobject from either text or SVG input."""
 
     if isinstance(source, TextSource):
         kwargs = {}
         if source.font:
             kwargs["font"] = source.font
-        base = Text(source.text, **kwargs)
+        if separate_characters and len(source.text) > 1:
+            try:
+                base = Text(source.text, disable_ligatures=True, **kwargs)
+            except IndexError:
+                # Shaped clusters can use fewer outlines than Unicode codepoints.
+                base = Text(source.text, **kwargs)
+        else:
+            base = Text(source.text, **kwargs)
     elif isinstance(source, SvgSource):
         base = SVGMobject(str(Path(source.path).expanduser().resolve()))
     else:

@@ -172,3 +172,14 @@ cython_debug/
 
 # manim output
 media/
+
+# Locally generated previews, scratch renders and download archives
+/media/
+/fonts/.renderdaten/
+/fonts/Einzeltext/
+/fonts/Einzelzeichen/
+/fonts/Teilfonts/
+/fonts/Fertige Fonts/
+/fonts/Endfonts/.endfonts-*/
+/fonts/Webfont-Beispiel/
+/fonts/*.zip
